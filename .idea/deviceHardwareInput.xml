@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="HardwareInputStateStorage">
+    <option name="enabledDevices">
+      <map>
+        <entry key="$USER_HOME$/.android/avd/Qin_F22_Pro-ish_Hardware_Keyboard_A11.avd" value="1797226065113" />
+        <entry key="$USER_HOME$/.android/avd/Qin_F22_Pro_Ish_No_Hardware_Keys.avd" value="1797277589675" />
+      </map>
+    </option>
+  </component>
+</project>

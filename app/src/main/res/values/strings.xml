@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">KeyNavForAll</string>
+    <string name="accessibility_service_description">Adds better navigation via d-pad</string>
+</resources>
