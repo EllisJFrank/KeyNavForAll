@@ -7,14 +7,14 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
-import com.ellisjfrank.keynavforall.viewtree.FocusManager
-import com.ellisjfrank.keynavforall.viewtree.interactableChildCount
+import com.ellisjfrank.keynavforall.focus.FocusManager
+import com.ellisjfrank.keynavforall.focus.interactableChildCount
 
 @SuppressLint("AccessibilityPolicy")
 class KeyNavForAllAccessibilityService : AccessibilityService() {
     var isEnabled = false
     var isKeyboardShowing = false
-    val focusManager: FocusManager = FocusManager(this)
+    val focusManager: FocusManager = FocusManager(this, this)
 
     @SuppressLint("SwitchIntDef")
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -43,7 +43,6 @@ class KeyNavForAllAccessibilityService : AccessibilityService() {
         }
     }
 
-    var toggleOnKeyTimeStamp: Long? = null
     val trackedDownPressed = mutableListOf<KeyEvent>()
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
@@ -109,20 +108,8 @@ class KeyNavForAllAccessibilityService : AccessibilityService() {
         }
 
         val result: Boolean? = when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_CENTER -> {
-                if (focusManager.focusedNode?.isClickable == true) {
-                    focusManager.click()
-                } else {
-                    focusManager.focusIn()
-                }
-            }
-
-            KeyEvent.KEYCODE_2 -> {
-                focusManager.focusIn()
-            }
-
-            KeyEvent.KEYCODE_5 -> {
-                focusManager.focusOut()
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                focusManager.click()
             }
 
             KeyEvent.KEYCODE_DPAD_UP -> {
@@ -141,12 +128,24 @@ class KeyNavForAllAccessibilityService : AccessibilityService() {
                 focusManager.focusRight()
             }
 
-            KeyEvent.KEYCODE_NUMPAD_1, KeyEvent.KEYCODE_1 -> {
-                focusManager.scrollBackward()
+            KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_NUMPAD_5 -> {
+                focusManager.gesture(FocusManager.GestureDirection.UP)
+                true
             }
 
-            KeyEvent.KEYCODE_NUMPAD_4, KeyEvent.KEYCODE_4 -> {
-                focusManager.scrollForward()
+            KeyEvent.KEYCODE_8, KeyEvent.KEYCODE_NUMPAD_8 -> {
+                focusManager.gesture(FocusManager.GestureDirection.DOWN)
+                true
+            }
+
+            KeyEvent.KEYCODE_7, KeyEvent.KEYCODE_NUMPAD_7 -> {
+                focusManager.gesture(FocusManager.GestureDirection.LEFT)
+                true
+            }
+
+            KeyEvent.KEYCODE_9, KeyEvent.KEYCODE_NUMPAD_9 -> {
+                focusManager.gesture(FocusManager.GestureDirection.RIGHT)
+                true
             }
 
             else -> null

@@ -1,4 +1,4 @@
-package com.ellisjfrank.keynavforall.viewtree
+package com.ellisjfrank.keynavforall.focus
 
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityNodeInfo
@@ -27,16 +27,6 @@ val AccessibilityNodeInfo.children: List<AccessibilityNodeInfo>
 
             list.add(child)
         }
-
-        return list
-    }
-
-val AccessibilityNodeInfo.siblings: List<AccessibilityNodeInfo>
-    get() {
-        parent ?: return listOf()
-        val list = mutableListOf<AccessibilityNodeInfo>()
-        list.addAll(parent.children)
-        list.remove(this)
 
         return list
     }
@@ -171,30 +161,17 @@ private fun AccessibilityNodeInfo.findFocusableInBounds(
     // How to calculate distance between this node and a potential focus target
     distanceCalculator: (node: AccessibilityNodeInfo) -> Int
 ): AccessibilityNodeInfo? {
+    val allClickableNodes = getRoot().findAllClickableChildren()
+
     // First, find closest sibling in bounds or wide bounds
-    val closestSibling = findFocusableInBoundsOutOf(
-        siblings,
+    val closestNode = findFocusableInBoundsOutOf(
+        allClickableNodes,
         searchBounds,
         wideSearchBounds,
         distanceCalculator,
     )
 
-    if (closestSibling != null) {
-        return closestSibling
-    }
-
-    // If there were no matching siblings, check ommers
-    val grandparent = findUsefulParent()?.findUsefulParent()
-    val ommers = grandparent?.children.orEmpty()
-
-    val closestOmmer = findFocusableInBoundsOutOf(
-        ommers,
-        searchBounds,
-        wideSearchBounds,
-        distanceCalculator
-    )
-
-    return closestOmmer
+    return closestNode
 }
 
 private fun AccessibilityNodeInfo.findFocusableInBoundsOutOf(
@@ -232,7 +209,7 @@ fun AccessibilityNodeInfo.getRoot(): AccessibilityNodeInfo {
     return parent.getRoot()
 }
 
-private fun AccessibilityNodeInfo.intersects(rect: Rect?): Boolean {
+fun AccessibilityNodeInfo.intersects(rect: Rect?): Boolean {
     rect ?: return false
 
     return rect.intersects(
@@ -243,7 +220,7 @@ private fun AccessibilityNodeInfo.intersects(rect: Rect?): Boolean {
     )
 }
 
-private fun AccessibilityNodeInfo.findClosestInteractableNode(
+private fun findClosestInteractableNode(
     nodes: List<AccessibilityNodeInfo>?,
     distanceCalculator: (node: AccessibilityNodeInfo) -> Int
 ): AccessibilityNodeInfo? {
@@ -251,12 +228,6 @@ private fun AccessibilityNodeInfo.findClosestInteractableNode(
     var closestNode: AccessibilityNodeInfo? = null
 
     for (node in nodes) {
-        // Do not choose a node that intersects with this node
-        // This helps with clickable views that take up the entire screen and are just there
-        // to help touch screen users escape pop up windows.
-//        if (node.intersects(bounds)) {
-//            continue
-//        }
 
         if (closestNode == null) {
             if (node.isInteractable) {
