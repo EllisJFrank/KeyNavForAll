@@ -3,23 +3,27 @@ package com.ellisjfrank.keynavforall.accessibility
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.annotation.SuppressLint
+import android.hardware.input.InputManager
 import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import com.ellisjfrank.keynavforall.focus.FocusManager
 import com.ellisjfrank.keynavforall.focus.interactableChildCount
+import com.ellisjfrank.keynavforall.gesture.GestureProvider
+import com.ellisjfrank.keynavforall.gesture.accessibility.AccessibilityGestureProvider
+import com.ellisjfrank.keynavforall.gesture.shizuku.ShizukuGestureProvider
 
 @SuppressLint("AccessibilityPolicy")
 class KeyNavForAllAccessibilityService : AccessibilityService() {
     var isEnabled = false
     var isKeyboardShowing = false
     val focusManager: FocusManager = FocusManager(this, this)
+    val gestureProvider: GestureProvider = ShizukuGestureProvider(this)
 
     @SuppressLint("SwitchIntDef")
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         Log.d(this::class.simpleName, "Accessibility event: $event")
-        Log.d(this::class.simpleName, "Event source: ${event.source}")
 
         updateIsKeyboardShowing()
 
@@ -107,48 +111,58 @@ class KeyNavForAllAccessibilityService : AccessibilityService() {
             return false
         }
 
-        val result: Boolean? = when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                focusManager.click()
-            }
+        val result: Boolean? = try {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                    focusManager.click()
+                }
 
-            KeyEvent.KEYCODE_DPAD_UP -> {
-                focusManager.focusUp()
-            }
+                KeyEvent.KEYCODE_DPAD_UP -> {
+                    focusManager.focusUp()
+                }
 
-            KeyEvent.KEYCODE_DPAD_DOWN -> {
-                focusManager.focusDown()
-            }
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    focusManager.focusDown()
+                }
 
-            KeyEvent.KEYCODE_DPAD_LEFT -> {
-                focusManager.focusLeft()
-            }
+                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    focusManager.focusLeft()
+                }
 
-            KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                focusManager.focusRight()
-            }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    focusManager.focusRight()
+                }
 
-            KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_NUMPAD_5 -> {
-                focusManager.gesture(FocusManager.GestureDirection.UP)
-                true
-            }
+                KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_NUMPAD_5 -> {
+                    focusManager.gesture(FocusManager.GestureDirection.UP)
+                    true
+                }
 
-            KeyEvent.KEYCODE_8, KeyEvent.KEYCODE_NUMPAD_8 -> {
-                focusManager.gesture(FocusManager.GestureDirection.DOWN)
-                true
-            }
+                KeyEvent.KEYCODE_8, KeyEvent.KEYCODE_NUMPAD_8 -> {
+                    focusManager.gesture(FocusManager.GestureDirection.DOWN)
+                    true
+                }
 
-            KeyEvent.KEYCODE_7, KeyEvent.KEYCODE_NUMPAD_7 -> {
-                focusManager.gesture(FocusManager.GestureDirection.LEFT)
-                true
-            }
+                KeyEvent.KEYCODE_7, KeyEvent.KEYCODE_NUMPAD_7 -> {
+                    focusManager.gesture(FocusManager.GestureDirection.LEFT)
+                    true
+                }
 
-            KeyEvent.KEYCODE_9, KeyEvent.KEYCODE_NUMPAD_9 -> {
-                focusManager.gesture(FocusManager.GestureDirection.RIGHT)
-                true
-            }
+                KeyEvent.KEYCODE_9, KeyEvent.KEYCODE_NUMPAD_9 -> {
+                    focusManager.gesture(FocusManager.GestureDirection.RIGHT)
+                    true
+                }
 
-            else -> null
+                else -> null
+            }
+        } catch (e: Exception) {
+            Log.e(
+                this::class.simpleName,
+                "Could take action on key event: ${event.keyCode}",
+                e
+            )
+
+            false
         }
 
         if (result == false) {
@@ -196,13 +210,27 @@ class KeyNavForAllAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         Log.d(this::class.simpleName, "Service Connected")
         val info = AccessibilityServiceInfo()
+        _instance = this
+
+        val inputManager = getSystemService(INPUT_SERVICE) as InputManager
+        inputManager.getInputDevice(0)
 
         info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED +
                 AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
 
-        info.flags += AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS +
+        info.flags += AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS or
                 AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
 
         serviceInfo = info
+
+        val result = gestureProvider.init()
+        Log.d(this::class.simpleName, "GestureProvider initialized")
+    }
+
+    companion object {
+        private var _instance: KeyNavForAllAccessibilityService? = null
+        val instance: KeyNavForAllAccessibilityService?
+            get() = _instance
+
     }
 }

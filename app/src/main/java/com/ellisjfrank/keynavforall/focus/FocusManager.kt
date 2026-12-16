@@ -7,8 +7,10 @@ import android.graphics.Path
 import android.util.Log
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.graphics.flatten
 import com.ellisjfrank.keynavforall.accessibility.KeyNavForAllAccessibilityService
 import com.ellisjfrank.keynavforall.drawing.FocusDrawer
+import com.ellisjfrank.keynavforall.gesture.GestureProvider
 import java.util.concurrent.atomic.AtomicBoolean
 
 class FocusManager(
@@ -115,6 +117,9 @@ class FocusManager(
             Log.w(this::class.simpleName, "gesture already dispatched")
             return
         }
+
+        Log.d(this::class.simpleName, "dispatching gesture")
+
         gestureDispatched.set(true)
 
         val windowBounds = focusedNode?.windowBounds ?: return
@@ -154,46 +159,80 @@ class FocusManager(
         if (endX <=0 ) endX = 0f
         if (endY <= 0) endY = 0f
 
-        val strokePath = Path().apply {
-            moveTo(startX, startY)
-            lineTo(endX, endY)
+        val gesturePath = GestureProvider.GesturePath().apply {
+            addPoint(Pair(startX, startY))
+            addPoint(Pair(endX, endY))
         }
 
-        val strokeDescription = GestureDescription.StrokeDescription(
-            strokePath,
-            0L,
-            gestureDurationMillis
-        )
-
-        val gestureDescription = GestureDescription.Builder()
-            .addStroke(strokeDescription)
-            .build()
+        val gestureProvider = service.gestureProvider
 
         if (previousGestureStart == null) {
             previousGestureStart = Pair(startX, startY)
         }
 
-        service.dispatchGesture(
-            gestureDescription,
-            // TODO: make this it's own inner class
-            object : AccessibilityService.GestureResultCallback() {
-                override fun onCompleted(gestureDescription: GestureDescription?) {
-                    gestureDispatched.set(false)
+        gestureProvider.dispatchGesture(
+            gesturePath,
+            50L,
+            gestureDurationMillis,
+            onGestureComplete = {
+                Log.d(this::class.simpleName, "gesture succeeded")
+                gestureDispatched.set(false)
 
-                    val x = previousGestureStart?.first ?: return
-                    val y = previousGestureStart?.second ?: return
-                    val node = findClickableNodeAtPosition(x.toInt(), y.toInt())
-                        ?: return
+                val x = previousGestureStart?.first ?: return@dispatchGesture
+                val y = previousGestureStart?.second ?: return@dispatchGesture
+                val node = findClickableNodeAtPosition(x.toInt(), y.toInt())
+                    ?: return@dispatchGesture
 
-                    setFocus(node, false)
-                }
-
-                override fun onCancelled(gestureDescription: GestureDescription?) {
-                    gestureDispatched.set(false)
-                }
+                setFocus(node, false)
             },
-            null
+            onGestureFailure = {
+                Log.w(this::class.simpleName, "gesture failed")
+                gestureDispatched.set(false)
+            },
         )
+//
+//        val strokePath = Path().apply {
+//            moveTo(startX, startY)
+//            lineTo(endX, endY)
+//        }
+//
+//        val strokeDescription = GestureDescription.StrokeDescription(
+//            strokePath,
+//            75L,
+//            gestureDurationMillis
+//        )
+//
+//        val gestureDescription = GestureDescription.Builder()
+//            .addStroke(strokeDescription)
+//            .build()
+//
+//        if (previousGestureStart == null) {
+//            previousGestureStart = Pair(startX, startY)
+//        }
+//
+//        service.dispatchGesture(
+//            gestureDescription,
+//            // TODO: make this it's own inner class
+//            object : AccessibilityService.GestureResultCallback() {
+//                override fun onCompleted(gestureDescription: GestureDescription?) {
+//                    Log.d(this::class.simpleName, "gesture succeeded")
+//                    gestureDispatched.set(false)
+//
+//                    val x = previousGestureStart?.first ?: return
+//                    val y = previousGestureStart?.second ?: return
+//                    val node = findClickableNodeAtPosition(x.toInt(), y.toInt())
+//                        ?: return
+//
+//                    setFocus(node, false)
+//                }
+//
+//                override fun onCancelled(gestureDescription: GestureDescription?) {
+//                    Log.w(this::class.simpleName, "Gesture was cancelled")
+//                    gestureDispatched.set(false)
+//                }
+//            },
+//            null
+//        )
     }
 
     private fun findClickableNodeAtPosition(x: Int, y: Int): AccessibilityNodeInfo? {

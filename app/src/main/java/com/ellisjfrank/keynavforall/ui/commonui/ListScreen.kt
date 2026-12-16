@@ -1,4 +1,4 @@
-package com.ellisjfrank.keynavforall.commonui
+package com.ellisjfrank.keynavforall.ui.commonui
 
 import android.view.KeyEvent
 import androidx.compose.animation.core.LinearEasing

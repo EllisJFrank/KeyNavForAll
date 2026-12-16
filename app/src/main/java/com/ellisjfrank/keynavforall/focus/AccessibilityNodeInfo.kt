@@ -7,14 +7,15 @@ import android.view.accessibility.AccessibilityNodeInfo
 val AccessibilityNodeInfo.bounds: Rect
     get() {
         val bounds = Rect()
-        this.getBoundsInScreen(bounds)
+        getBoundsInScreen(bounds)
         return bounds
     }
 
 val AccessibilityNodeInfo.windowBounds: Rect
     get() {
         val bounds = Rect()
-        this.window.getBoundsInScreen(bounds)
+
+        window.getBoundsInScreen(bounds)
         return bounds
     }
 

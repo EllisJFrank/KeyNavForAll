@@ -2,8 +2,8 @@ package com.ellisjfrank.keynavforall.ui
 
 import androidx.compose.runtime.Composable
 import androidx.navigation3.runtime.NavKey
-import com.ellisjfrank.keynavforall.commonui.ListScreen
-import com.ellisjfrank.keynavforall.commonui.ListText
+import com.ellisjfrank.keynavforall.ui.commonui.ListScreen
+import com.ellisjfrank.keynavforall.ui.commonui.ListText
 import kotlinx.serialization.Serializable
 
 @Serializable
