@@ -8,23 +8,25 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
+import com.ellisjfrank.keynavforall.accessibility.keyevents.KeyEventHandler
 import com.ellisjfrank.keynavforall.focus.FocusManager
 import com.ellisjfrank.keynavforall.focus.interactableChildCount
 import com.ellisjfrank.keynavforall.gesture.GestureProvider
 import com.ellisjfrank.keynavforall.gesture.accessibility.AccessibilityGestureProvider
 import com.ellisjfrank.keynavforall.gesture.shizuku.ShizukuGestureProvider
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 @SuppressLint("AccessibilityPolicy")
 class KeyNavForAllAccessibilityService : AccessibilityService() {
-    var isEnabled = false
-    var isKeyboardShowing = false
+    private var isEnabled = true
+    private var isKeyboardShowing = false
     val focusManager: FocusManager = FocusManager(this, this)
     val gestureProvider: GestureProvider = ShizukuGestureProvider(this)
 
     @SuppressLint("SwitchIntDef")
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         Log.d(this::class.simpleName, "Accessibility event: $event")
-
         updateIsKeyboardShowing()
 
         if (!isEnabled) {
@@ -50,15 +52,7 @@ class KeyNavForAllAccessibilityService : AccessibilityService() {
     val trackedDownPressed = mutableListOf<KeyEvent>()
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
-        val result = onKeyEventInner(event)
-
-        if (result) {
-            Log.d(this::class.simpleName, "Consumed key event")
-        } else {
-            Log.d(this::class.simpleName, "did not consume key event")
-        }
-
-        return result
+        return KeyEventHandler.handleEvent(event)
     }
 
     fun onKeyEventInner(event: KeyEvent): Boolean {
@@ -212,10 +206,7 @@ class KeyNavForAllAccessibilityService : AccessibilityService() {
         val info = AccessibilityServiceInfo()
         _instance = this
 
-        val inputManager = getSystemService(INPUT_SERVICE) as InputManager
-        inputManager.getInputDevice(0)
-
-        info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED +
+        info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
                 AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
 
         info.flags += AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS or
@@ -223,8 +214,8 @@ class KeyNavForAllAccessibilityService : AccessibilityService() {
 
         serviceInfo = info
 
-        val result = gestureProvider.init()
-        Log.d(this::class.simpleName, "GestureProvider initialized")
+        gestureProvider.init()
+        Log.d(this::class.simpleName, "gestureProvider initialized")
     }
 
     companion object {

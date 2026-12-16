@@ -1,5 +1,6 @@
 package com.ellisjfrank.keynavforall.gesture.shizuku
 
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
@@ -13,7 +14,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import rikka.shizuku.Shizuku
+import rikka.shizuku.ShizukuBinderWrapper
 import rikka.shizuku.ShizukuProvider
+import rikka.shizuku.SystemServiceHelper
 
 class ShizukuGestureProvider(val context: Context): GestureProvider(context) {
     private val _isBound = MutableStateFlow<Boolean?>(null)
@@ -76,6 +79,7 @@ class ShizukuGestureProvider(val context: Context): GestureProvider(context) {
 
     // Shizuku gesture implementation can only handle 2 point gestures.
     // start time and duration will be ignored
+    @SuppressLint("PrivateApi")
     override fun dispatchGesture(
         gesturePath: GesturePath,
         startTimeMillis: Long,
