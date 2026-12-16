@@ -22,5 +22,5 @@ Here are the features I'd like to implement:
 2. Implement settings via the app, so users can configure gesture provider, key mappings, etc.
 3. Restructure the node-finder so that all clickable elements on screen are accessible. Currently, when you press a d-pad key, it just searches for the nearest clickable view on screen in the given direction. This results in some views being impossible to navigate to under specific conditions.
 4. Find a different way to dispatch gestures over shizuku than the "input" command that has better latency
-5. Implement a mouse than can be activated via a configurable key whose position starts at the center of the currently focused view. This is for UI elements that require more complex interactions than simple clicks, such as sliders.
-6. Possibly find a way to interact with complex UI elements without using a mouse.
+5. Implement a d-pad controlled mouse than can be activated via a configurable key whose position starts at the center of the currently focused view. This is for UI elements that require more complex interactions than simple clicks, such as sliders.
+6. Possibly find a way to interact with complex UI elements (mainly sliders) without using a d-pad controlled mouse.
