@@ -11,11 +11,15 @@ import androidx.core.graphics.flatten
 import com.ellisjfrank.keynavforall.accessibility.KeyNavForAllAccessibilityService
 import com.ellisjfrank.keynavforall.drawing.FocusDrawer
 import com.ellisjfrank.keynavforall.gesture.GestureProvider
+import com.ellisjfrank.keynavforall.gesture.accessibility.AccessibilityGestureProvider
+import com.ellisjfrank.keynavforall.gesture.shizuku.ShizukuGestureProvider
+import com.ellisjfrank.keynavforall.settings.GestureProviderSetting
+import com.ellisjfrank.keynavforall.settings.SettingsRepo
 import java.util.concurrent.atomic.AtomicBoolean
 
 class FocusManager(
     val context: Context,
-    val service: KeyNavForAllAccessibilityService,
+    val settingsRepo: SettingsRepo,
 ) {
 
     private var rootNode: AccessibilityNodeInfo? = null
@@ -107,12 +111,14 @@ class FocusManager(
         return false
     }
 
-    private val gestureDurationMillis = 300L
     private var previousGestureStart: Pair<Float, Float>? = null
     private var gestureDispatched = AtomicBoolean(false)
 
 
-    fun gesture(dir: GestureDirection) {
+    fun gesture(
+        dir: GestureDirection,
+        speed: GestureSpeed,
+    ) {
         if (gestureDispatched.get()) {
             Log.w(this::class.simpleName, "gesture already dispatched")
             return
@@ -164,10 +170,15 @@ class FocusManager(
             addPoint(Pair(endX, endY))
         }
 
-        val gestureProvider = service.gestureProvider
+        val gestureProvider = getGestureProvider()
 
         if (previousGestureStart == null) {
             previousGestureStart = Pair(startX, startY)
+        }
+
+        val gestureDurationMillis = when (speed) {
+            GestureSpeed.FAST -> gestureSpeedFast
+            GestureSpeed.NORMAL -> gestureSpeedNormal
         }
 
         gestureProvider.dispatchGesture(
@@ -190,49 +201,6 @@ class FocusManager(
                 gestureDispatched.set(false)
             },
         )
-//
-//        val strokePath = Path().apply {
-//            moveTo(startX, startY)
-//            lineTo(endX, endY)
-//        }
-//
-//        val strokeDescription = GestureDescription.StrokeDescription(
-//            strokePath,
-//            75L,
-//            gestureDurationMillis
-//        )
-//
-//        val gestureDescription = GestureDescription.Builder()
-//            .addStroke(strokeDescription)
-//            .build()
-//
-//        if (previousGestureStart == null) {
-//            previousGestureStart = Pair(startX, startY)
-//        }
-//
-//        service.dispatchGesture(
-//            gestureDescription,
-//            // TODO: make this it's own inner class
-//            object : AccessibilityService.GestureResultCallback() {
-//                override fun onCompleted(gestureDescription: GestureDescription?) {
-//                    Log.d(this::class.simpleName, "gesture succeeded")
-//                    gestureDispatched.set(false)
-//
-//                    val x = previousGestureStart?.first ?: return
-//                    val y = previousGestureStart?.second ?: return
-//                    val node = findClickableNodeAtPosition(x.toInt(), y.toInt())
-//                        ?: return
-//
-//                    setFocus(node, false)
-//                }
-//
-//                override fun onCancelled(gestureDescription: GestureDescription?) {
-//                    Log.w(this::class.simpleName, "Gesture was cancelled")
-//                    gestureDispatched.set(false)
-//                }
-//            },
-//            null
-//        )
     }
 
     private fun findClickableNodeAtPosition(x: Int, y: Int): AccessibilityNodeInfo? {
@@ -254,6 +222,14 @@ class FocusManager(
         LEFT,
         RIGHT
     }
+
+    enum class GestureSpeed {
+        FAST,
+        NORMAL,
+    }
+
+    private val gestureSpeedFast = 50L
+    private val gestureSpeedNormal = 300L
 
     fun drawFocusHighlight() {
         if (focusDrawer == null) {
@@ -282,5 +258,36 @@ class FocusManager(
         // Update the manager's focused node then draw the highlight
         focusedNode = targetNode
         drawFocusHighlight()
+    }
+
+    private var cachedGestureProvider: GestureProvider? = null
+    private fun getGestureProvider(): GestureProvider {
+        val gestureProviderSetting = settingsRepo.settingsState.value.gestureProvider
+
+        val gestureProvider = when (gestureProviderSetting) {
+            GestureProviderSetting.ACCESSIBILITY -> {
+                if (cachedGestureProvider is AccessibilityGestureProvider) {
+                    cachedGestureProvider!!
+                } else {
+                    val gestureProvider = AccessibilityGestureProvider(context)
+                    gestureProvider.init()
+                    cachedGestureProvider = gestureProvider
+                    gestureProvider
+                }
+            }
+
+            GestureProviderSetting.SHIZUKU -> {
+                if (cachedGestureProvider is ShizukuGestureProvider) {
+                    cachedGestureProvider!!
+                } else {
+                    val gestureProvider = ShizukuGestureProvider(context)
+                    gestureProvider.init()
+                    cachedGestureProvider = gestureProvider
+                    gestureProvider
+                }
+            }
+        }
+
+        return gestureProvider
     }
 }

@@ -1,8 +1,10 @@
 package com.ellisjfrank.keynavforall.gesture
 
 import android.content.Context
+import kotlin.time.Duration
 
 abstract class GestureProvider(context: Context) {
+
     abstract fun init(): Boolean
 
     abstract fun dispatchGesture(

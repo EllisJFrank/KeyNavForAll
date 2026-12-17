@@ -10,6 +10,7 @@ import android.util.Log
 import com.ellisjfrank.keynavforall.gesture.GestureProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -78,7 +79,7 @@ class ShizukuGestureProvider(val context: Context): GestureProvider(context) {
     }
 
     // Shizuku gesture implementation can only handle 2 point gestures.
-    // start time and duration will be ignored
+    // start time is ignored by this implementation
     @SuppressLint("PrivateApi")
     override fun dispatchGesture(
         gesturePath: GesturePath,
@@ -122,20 +123,16 @@ class ShizukuGestureProvider(val context: Context): GestureProvider(context) {
         val endX = endPoint.first.toInt()
         val endY = endPoint.second.toInt()
 
-        scope.launch {
+        // Launch the input command on IO dispatchers, because it launches another process and waits for it's result
+        val deferredResult = scope.async(Dispatchers.IO) {
             try {
                 Log.d(this::class.simpleName, "sending gesture to shizuku user service")
                 val result = gestureProviderService?.dispatchGesture(
-                    startX, startY, endX, endY
+                    startX, startY, endX, endY, durationMillis.toInt()
                 )
                 Log.d(this::class.simpleName, "got back result: $result")
 
-                if (result == true) {
-                    onGestureComplete()
-                } else {
-                    Log.w(this::class.simpleName, "dispatch gesture command failed")
-                    onGestureFailure()
-                }
+                return@async result
             } catch (e: Exception) {
                 Log.e(
                     this::class.simpleName,
@@ -143,7 +140,17 @@ class ShizukuGestureProvider(val context: Context): GestureProvider(context) {
                     e
                 )
 
-                onGestureFailure()
+                return@async false
+            }
+        }
+
+        // Await the result on Main and then execute the appropriate callback
+        scope.launch {
+            val result = deferredResult.await()
+
+            when (result) {
+                true -> onGestureComplete()
+                else -> onGestureFailure()
             }
         }
     }

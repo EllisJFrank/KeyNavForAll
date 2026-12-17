@@ -27,12 +27,6 @@ object KeyEventHandler {
             }
         }
 
-    val trackedKeyCodes: List<Int> = mutableListOf<Int>().apply {
-        for (innerHandler in innerHandlers) {
-            addAll(innerHandler.trackedKeyCodes)
-        }
-    }
-
     fun handleEvent(event: KeyEvent): Boolean {
         val handler = innerHandlers.find { handler ->
             handler.trackedKeyCodes.contains(event.keyCode) && handler.isActive

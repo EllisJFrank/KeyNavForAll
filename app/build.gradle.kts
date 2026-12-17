@@ -7,7 +7,9 @@ plugins {
 android {
     namespace = "com.ellisjfrank.keynavforall"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {
@@ -52,6 +54,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.core)
     implementation(libs.api)
     implementation(libs.provider)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

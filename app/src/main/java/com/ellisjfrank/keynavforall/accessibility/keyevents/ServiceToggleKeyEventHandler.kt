@@ -2,6 +2,7 @@ package com.ellisjfrank.keynavforall.accessibility.keyevents
 
 import android.util.Log
 import android.view.KeyEvent
+import com.ellisjfrank.keynavforall.accessibility.KeyNavForAllAccessibilityService
 import kotlinx.coroutines.CoroutineScope
 
 internal class ServiceToggleKeyEventHandler(
@@ -13,9 +14,7 @@ internal class ServiceToggleKeyEventHandler(
         KeyEvent.KEYCODE_COMMA
     )
 
-    override val trackedKeyCodes = mutableListOf<Int>().apply {
-        addAll(toggleKeys)
-    }.toList()
+    override val trackedKeyCodes = toggleKeys
 
     override var isActive: Boolean
         set(_) {}
@@ -28,7 +27,7 @@ internal class ServiceToggleKeyEventHandler(
 
         if (event.isLongPress) {
             Log.d(this::class.simpleName, "received long press, toggling active")
-            KeyEventHandler.isActive = !KeyEventHandler.isActive
+            KeyNavForAllAccessibilityService.instance?.toggleActive()
         }
     }
 }

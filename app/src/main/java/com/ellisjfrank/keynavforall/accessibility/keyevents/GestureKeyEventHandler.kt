@@ -3,9 +3,7 @@ package com.ellisjfrank.keynavforall.accessibility.keyevents
 import android.view.KeyEvent
 import com.ellisjfrank.keynavforall.accessibility.KeyNavForAllAccessibilityService
 import com.ellisjfrank.keynavforall.focus.FocusManager
-import com.ellisjfrank.keynavforall.gesture.GestureProvider
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.StateFlow
 
 
 internal class GestureKeyEventHandler(
@@ -43,11 +41,19 @@ internal class GestureKeyEventHandler(
     private val focusManager get() = KeyNavForAllAccessibilityService.instance?.focusManager
 
     override fun handleEventInner(event: InnerKeyEvent) {
-        when {
-            upKeyCodes.contains(event.keyCode) -> focusManager?.gesture(FocusManager.GestureDirection.UP)
-            downKeyCodes.contains(event.keyCode) -> focusManager?.gesture(FocusManager.GestureDirection.DOWN)
-            leftKeyCodes.contains(event.keyCode) -> focusManager?.gesture(FocusManager.GestureDirection.LEFT)
-            rightKeyCodes.contains(event.keyCode) -> focusManager?.gesture(FocusManager.GestureDirection.RIGHT)
+        val gestureSpeed = when (event.isLongPress) {
+            true -> FocusManager.GestureSpeed.FAST
+            false -> FocusManager.GestureSpeed.NORMAL
         }
+
+        val dir = when {
+            upKeyCodes.contains(event.keyCode) -> FocusManager.GestureDirection.UP
+            downKeyCodes.contains(event.keyCode) -> FocusManager.GestureDirection.DOWN
+            leftKeyCodes.contains(event.keyCode) -> FocusManager.GestureDirection.LEFT
+            rightKeyCodes.contains(event.keyCode) -> FocusManager.GestureDirection.RIGHT
+            else -> throw IllegalStateException("handleEventInner received event with keycode that doesn't belong to this handler")
+        }
+
+        focusManager?.gesture(dir, gestureSpeed)
     }
 }

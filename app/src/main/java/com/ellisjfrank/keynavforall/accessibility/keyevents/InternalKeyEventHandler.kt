@@ -99,7 +99,7 @@ internal abstract class InternalKeyEventHandler(
         }
     }
 
-    private class TrackedDownEvent(
+    private data class TrackedDownEvent(
         val trackingJob: Job,
         val event: KeyEvent,
     )
