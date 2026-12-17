@@ -11,11 +11,11 @@ val AccessibilityNodeInfo.bounds: Rect
         return bounds
     }
 
-val AccessibilityNodeInfo.windowBounds: Rect
+val AccessibilityNodeInfo.windowBounds: Rect?
     get() {
         val bounds = Rect()
 
-        window.getBoundsInScreen(bounds)
+        window?.getBoundsInScreen(bounds) ?: return null
         return bounds
     }
 
@@ -65,6 +65,8 @@ val AccessibilityNodeInfo.isAccessibilityScrollable: Boolean
 // screen edge, finding any nodes that intersect with that triangle, then picking the closest one
 
 fun AccessibilityNodeInfo.findFocusableUp(): AccessibilityNodeInfo? {
+    val windowBounds = windowBounds ?: return null
+
     val searchBounds = Rect(
         bounds.left,
         windowBounds.top,
@@ -88,6 +90,8 @@ fun AccessibilityNodeInfo.findFocusableUp(): AccessibilityNodeInfo? {
 }
 
 fun AccessibilityNodeInfo.findFocusableDown(): AccessibilityNodeInfo? {
+    val windowBounds = windowBounds ?: return null
+
     val searchBounds = Rect(
         bounds.left,
         bounds.bottom,
@@ -111,6 +115,8 @@ fun AccessibilityNodeInfo.findFocusableDown(): AccessibilityNodeInfo? {
 }
 
 fun AccessibilityNodeInfo.findFocusableLeft(): AccessibilityNodeInfo? {
+    val windowBounds = windowBounds ?: return null
+
     val searchBounds = Rect(
         windowBounds.left,
         bounds.top,
@@ -134,6 +140,8 @@ fun AccessibilityNodeInfo.findFocusableLeft(): AccessibilityNodeInfo? {
 }
 
 fun AccessibilityNodeInfo.findFocusableRight(): AccessibilityNodeInfo? {
+    val windowBounds = windowBounds ?: return null
+
     val searchBounds = Rect(
         bounds.right,
         bounds.top,

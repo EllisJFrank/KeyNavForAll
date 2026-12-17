@@ -55,7 +55,7 @@ internal abstract class InternalKeyEventHandler(
             false
         )
 
-        handlerScope.launch(exceptionHandler) {
+        handlerScope.launch(Dispatchers.Default + exceptionHandler) {
             handleEventInner(innerKeyEvent)
         }
 
