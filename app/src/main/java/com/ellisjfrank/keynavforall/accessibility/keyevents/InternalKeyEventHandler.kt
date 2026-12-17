@@ -106,7 +106,7 @@ internal abstract class InternalKeyEventHandler(
     )
 
     // This gets called if the action is a down press, and if trackedKeyCodes contains this event's keycode
-    abstract fun handleEventInner(event: InnerKeyEvent)
+    abstract suspend fun handleEventInner(event: InnerKeyEvent)
 
     class InnerKeyEvent(
         val keyCode: Int,

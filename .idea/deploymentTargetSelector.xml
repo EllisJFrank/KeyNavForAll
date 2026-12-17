@@ -4,10 +4,10 @@
     <selectionStates>
       <SelectionState runConfigName="app">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2026-12-16T16:29:47.459443621Z">
+        <DropdownSelection timestamp="2026-12-17T23:16:14.298573285Z">
           <Target type="DEFAULT_BOOT">
             <handle>
-              <DeviceId pluginId="PhysicalDevice" identifier="serial=XONFUWNJYPT4XOVG" />
+              <DeviceId pluginId="LocalEmulator" identifier="path=/home/ellisfrank/.android/avd/Qin_F22_Pro_Ish_No_Hardware_Keys.avd" />
             </handle>
           </Target>
         </DropdownSelection>

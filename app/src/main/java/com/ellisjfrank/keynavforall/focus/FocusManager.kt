@@ -28,7 +28,7 @@ class FocusManager(
     var focusedNode: AccessibilityNodeInfo? = null
     private var focusDrawer: FocusDrawer? = null
 
-    fun update(newRoot: AccessibilityNodeInfo) {
+    suspend fun update(newRoot: AccessibilityNodeInfo) {
         Log.d(this::class.simpleName, "Updating with new root")
 
         val rootChanged = rootNode != newRoot
@@ -64,7 +64,7 @@ class FocusManager(
         }
     }
 
-    private fun setInitialFocus() {
+    private suspend fun setInitialFocus() {
         val focusableNode = rootNode?.findAllFocusableChildren()?.firstOrNull()
             ?: throw IllegalStateException("No focusable children in window")
 
@@ -76,7 +76,7 @@ class FocusManager(
         return focusedNode?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
     }
 
-    fun focusUp(): Boolean {
+    suspend fun focusUp(): Boolean {
         Log.d(this::class.simpleName, "Moving focus up")
         val nextNode = focusedNode?.findFocusableUp()
 
@@ -88,7 +88,7 @@ class FocusManager(
         return false
     }
 
-    fun focusDown(): Boolean {
+    suspend fun focusDown(): Boolean {
         Log.d(this::class.simpleName, "Moving focus down")
         val nextNode = focusedNode?.findFocusableDown()
 
@@ -100,7 +100,7 @@ class FocusManager(
         return false
     }
 
-    fun focusLeft(): Boolean {
+    suspend fun focusLeft(): Boolean {
         Log.d(this::class.simpleName, "Moving focus to left")
         val nextNode = focusedNode?.findFocusableLeft()
 
@@ -112,7 +112,7 @@ class FocusManager(
         return false
     }
 
-    fun focusRight(): Boolean {
+    suspend fun focusRight(): Boolean {
         Log.d(this::class.simpleName, "Moving focus to right")
         val nextNode = focusedNode?.findFocusableRight()
 
@@ -139,11 +139,11 @@ class FocusManager(
 
         Log.d(this::class.simpleName, "dispatching gesture")
 
-        gestureDispatched.set(true)
-
         val windowBounds = focusedNode?.windowBounds ?: return
         var startX = focusedNode?.bounds?.exactCenterX() ?: return
         var startY = focusedNode?.bounds?.exactCenterY() ?: return
+
+        gestureDispatched.set(true)
 
         // If there was a previous gesture, use that gesture's start position
         startX = previousGestureStart?.first ?: startX
@@ -240,15 +240,7 @@ class FocusManager(
         RIGHT
     }
 
-    enum class GestureSpeed(val value: Duration) {
-        FAST(50.milliseconds),
-        NORMAL(300.milliseconds),
-    }
-
-    private val gestureSpeedFast = 50L
-    private val gestureSpeedNormal = 300L
-
-    fun drawFocusHighlight() {
+    suspend fun drawFocusHighlight() {
         if (focusDrawer == null) {
             val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
@@ -260,11 +252,11 @@ class FocusManager(
         focusDrawer?.setHighlightRect(bounds)
     }
 
-    fun clearFocusHighlight() {
+    suspend fun clearFocusHighlight() {
         focusDrawer?.clearHighlight()
     }
 
-    private fun setFocus(
+    private suspend fun setFocus(
         targetNode: AccessibilityNodeInfo,
         clearPreviousGestureStart: Boolean = true
     ) {

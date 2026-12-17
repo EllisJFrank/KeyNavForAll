@@ -30,7 +30,7 @@ internal class NavigationKeyEventHandler(
 
     private val focusManager get() = KeyNavForAllAccessibilityService.instance?.focusManager
 
-    override fun handleEventInner(event: InnerKeyEvent) {
+    override suspend fun handleEventInner(event: InnerKeyEvent) {
         val keyCode = event.keyCode
 
         val result = when {

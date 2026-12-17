@@ -16,6 +16,7 @@ import com.ellisjfrank.keynavforall.settings.GestureProviderSetting
 import com.ellisjfrank.keynavforall.settings.SettingsRepo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 @SuppressLint("AccessibilityPolicy")
 class KeyNavForAllAccessibilityService : AccessibilityService() {
@@ -28,25 +29,27 @@ class KeyNavForAllAccessibilityService : AccessibilityService() {
     @SuppressLint("SwitchIntDef")
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         Log.d(this::class.simpleName, "Accessibility event: $event")
-        updateIsKeyboardShowing()
+        scope.launch(Dispatchers.Default) {
+            updateIsKeyboardShowing()
 
-        if (!isEnabled) {
-            return
-        }
+            if (!isEnabled) {
+                return@launch
+            }
 
-        if (event.packageName == applicationContext.packageName) {
-            return
-        }
+            if (event.packageName == applicationContext.packageName) {
+                return@launch
+            }
 
-        Log.d(
-            this::class.simpleName,
-            "Updating focusManager"
-        )
+            Log.d(
+                this::class.simpleName,
+                "Updating focusManager"
+            )
 
-        try {
-            focusManager.update(rootInActiveWindow)
-        } catch (e: Exception) {
-            Log.e(this::class.simpleName, "Could not update focusManager", e)
+            try {
+                focusManager.update(rootInActiveWindow)
+            } catch (e: Exception) {
+                Log.w(this::class.simpleName, "Could not update focusManager", e)
+            }
         }
     }
 
@@ -58,7 +61,7 @@ class KeyNavForAllAccessibilityService : AccessibilityService() {
         return KeyEventHandler.handleEvent(event)
     }
 
-    fun toggleActive() {
+    suspend fun toggleActive() {
         isEnabled = !isEnabled
 
         if (isEnabled) {

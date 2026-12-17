@@ -5,6 +5,12 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.util.Log
 import android.view.WindowManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 class FocusDrawer(
     val windowManager: WindowManager,
@@ -24,9 +30,9 @@ class FocusDrawer(
         height = WindowManager.LayoutParams.WRAP_CONTENT
     }
 
-    fun setHighlightRect(rect: Rect) {
+    suspend fun setHighlightRect(rect: Rect) = withContext(Dispatchers.Main) {
         if (rect == previousRect) {
-            return
+            return@withContext
         }
 
         clearHighlight()
@@ -42,8 +48,8 @@ class FocusDrawer(
         previousRect = rect
     }
 
-    fun clearHighlight() {
-        view ?: return
+    suspend fun clearHighlight() = withContext(Dispatchers.Main) {
+        view ?: return@withContext
 
         try {
             windowManager.removeView(view)

@@ -41,12 +41,7 @@ internal class SwipeKeyEventHandler(
 
     private val focusManager get() = KeyNavForAllAccessibilityService.instance?.focusManager
 
-    override fun handleEventInner(event: InnerKeyEvent) {
-        val gestureSpeed = when (event.isLongPress) {
-            true -> FocusManager.GestureSpeed.FAST
-            false -> FocusManager.GestureSpeed.NORMAL
-        }
-
+    override suspend fun handleEventInner(event: InnerKeyEvent) {
         val dir = when {
             upKeyCodes.contains(event.keyCode) -> FocusManager.GestureDirection.UP
             downKeyCodes.contains(event.keyCode) -> FocusManager.GestureDirection.DOWN

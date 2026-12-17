@@ -22,7 +22,7 @@ internal class ServiceToggleKeyEventHandler(
             return true
         }
 
-    override fun handleEventInner(event: InnerKeyEvent) {
+    override suspend fun handleEventInner(event: InnerKeyEvent) {
         Log.d(this::class.simpleName, "received key event")
 
         if (event.isLongPress) {
