@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "KeyNavForAll"
 include(":app")
+include(":inputmanager-hidden-api")

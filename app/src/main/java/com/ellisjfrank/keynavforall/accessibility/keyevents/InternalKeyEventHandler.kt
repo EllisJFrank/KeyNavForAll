@@ -10,6 +10,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 internal abstract class InternalKeyEventHandler(
@@ -65,7 +66,7 @@ internal abstract class InternalKeyEventHandler(
         require(event.action == KeyEvent.ACTION_DOWN)
 
         val trackingJob = handlerScope.launch {
-            delay(1000.milliseconds)
+            delay(LONG_CLICK_TIMEOUT.milliseconds)
             ensureActive()
 
             val innerKeyEvent = InnerKeyEvent(

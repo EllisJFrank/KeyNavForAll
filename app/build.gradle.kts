@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.jetbrains.kotlin.serialization)
+    id("dev.rikka.tools.refine") version "4.4.0"
 }
 
 android {
@@ -56,6 +57,8 @@ dependencies {
     implementation(libs.provider)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.serialization.json)
+    compileOnly(project(":inputmanager-hidden-api"))
+    implementation(libs.runtime)
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

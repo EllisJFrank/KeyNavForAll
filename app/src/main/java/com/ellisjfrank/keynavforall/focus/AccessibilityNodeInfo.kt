@@ -34,7 +34,7 @@ val AccessibilityNodeInfo.children: List<AccessibilityNodeInfo>
 
 val AccessibilityNodeInfo.isInteractable: Boolean
     get() {
-        val focusableChildrenCount = findAllClickableChildren().count()
+        val focusableChildrenCount = findAllFocusableChildren().count()
 
         return focusableChildrenCount >= 1 || isClickable
     }
@@ -162,7 +162,7 @@ private fun AccessibilityNodeInfo.findFocusableInBounds(
     // How to calculate distance between this node and a potential focus target
     distanceCalculator: (node: AccessibilityNodeInfo) -> Int
 ): AccessibilityNodeInfo? {
-    val allClickableNodes = getRoot().findAllClickableChildren()
+    val allClickableNodes = getRoot().findAllFocusableChildren()
 
     // First, find closest sibling in bounds or wide bounds
     val closestNode = findFocusableInBoundsOutOf(
@@ -305,14 +305,14 @@ fun AccessibilityNodeInfo.findFirstInteractableChild(): AccessibilityNodeInfo? {
     return null
 }
 
-fun AccessibilityNodeInfo.findAllClickableChildren(): List<AccessibilityNodeInfo> {
+fun AccessibilityNodeInfo.findAllFocusableChildren(): List<AccessibilityNodeInfo> {
     val clickableChildren = mutableListOf<AccessibilityNodeInfo>()
 
     for (child in children) {
         if (child.isClickable) {
             clickableChildren.add(child)
         }
-        clickableChildren.addAll(child.findAllClickableChildren())
+        clickableChildren.addAll(child.findAllFocusableChildren())
     }
 
     return clickableChildren

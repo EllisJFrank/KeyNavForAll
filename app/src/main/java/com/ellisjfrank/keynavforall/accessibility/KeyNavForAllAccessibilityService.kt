@@ -20,10 +20,10 @@ import kotlinx.coroutines.Dispatchers
 @SuppressLint("AccessibilityPolicy")
 class KeyNavForAllAccessibilityService : AccessibilityService() {
     private val scope = CoroutineScope(Dispatchers.Main)
-    private val settingsRepo = SettingsRepo(this, scope)
+    val settingsRepo = SettingsRepo(this, scope)
     private var isEnabled = false
     private var isKeyboardShowing = false
-    val focusManager: FocusManager = FocusManager(this, settingsRepo)
+    val focusManager: FocusManager = FocusManager(this, settingsRepo, scope)
 
     @SuppressLint("SwitchIntDef")
     override fun onAccessibilityEvent(event: AccessibilityEvent) {

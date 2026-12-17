@@ -1,25 +1,26 @@
 package com.ellisjfrank.keynavforall.focus
 
-import android.accessibilityservice.AccessibilityService
-import android.accessibilityservice.GestureDescription
 import android.content.Context
-import android.graphics.Path
 import android.util.Log
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
-import androidx.core.graphics.flatten
-import com.ellisjfrank.keynavforall.accessibility.KeyNavForAllAccessibilityService
 import com.ellisjfrank.keynavforall.drawing.FocusDrawer
 import com.ellisjfrank.keynavforall.gesture.GestureProvider
 import com.ellisjfrank.keynavforall.gesture.accessibility.AccessibilityGestureProvider
 import com.ellisjfrank.keynavforall.gesture.shizuku.ShizukuGestureProvider
 import com.ellisjfrank.keynavforall.settings.GestureProviderSetting
 import com.ellisjfrank.keynavforall.settings.SettingsRepo
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 class FocusManager(
     val context: Context,
     val settingsRepo: SettingsRepo,
+    val scope: CoroutineScope,
 ) {
 
     private var rootNode: AccessibilityNodeInfo? = null
@@ -39,20 +40,32 @@ class FocusManager(
             return
         }
 
+        val previousBounds = focusedNode?.bounds
         val focusedNodeStillExists = focusedNode?.refresh() ?: false
 
         if (focusedNodeStillExists) {
-            Log.d(this::class.simpleName, "focused node still exists, redrawing focus highlight")
-
             drawFocusHighlight()
         } else {
-            Log.d(this::class.simpleName, "focused node doesn't exist anymore, setting initial focus")
-            setInitialFocus()
+            if (previousBounds == null) {
+                setInitialFocus()
+                return
+            }
+
+            val closestNode = findClickableNodeAtPosition(
+                previousBounds.centerX(), previousBounds.centerY()
+            )
+
+            if (closestNode == null) {
+                setInitialFocus()
+                return
+            }
+
+            setFocus(closestNode)
         }
     }
 
     private fun setInitialFocus() {
-        val focusableNode = rootNode?.findAllClickableChildren()?.firstOrNull()
+        val focusableNode = rootNode?.findAllFocusableChildren()?.firstOrNull()
             ?: throw IllegalStateException("No focusable children in window")
 
         setFocus(focusableNode)
@@ -115,9 +128,9 @@ class FocusManager(
     private var gestureDispatched = AtomicBoolean(false)
 
 
-    fun gesture(
+    fun swipe(
         dir: GestureDirection,
-        speed: GestureSpeed,
+        duration: Duration,
     ) {
         if (gestureDispatched.get()) {
             Log.w(this::class.simpleName, "gesture already dispatched")
@@ -144,7 +157,7 @@ class FocusManager(
                 windowBounds.height().toFloat() / 3f
             }
             GestureDirection.LEFT, GestureDirection.RIGHT -> {
-                windowBounds.width().toFloat() / 1.5f
+                windowBounds.width().toFloat() / 3f
             }
         }
 
@@ -165,47 +178,51 @@ class FocusManager(
         if (endX <=0 ) endX = 0f
         if (endY <= 0) endY = 0f
 
-        val gesturePath = GestureProvider.GesturePath().apply {
-            addPoint(Pair(startX, startY))
-            addPoint(Pair(endX, endY))
-        }
-
         val gestureProvider = getGestureProvider()
 
         if (previousGestureStart == null) {
             previousGestureStart = Pair(startX, startY)
         }
 
-        val gestureDurationMillis = when (speed) {
-            GestureSpeed.FAST -> gestureSpeedFast
-            GestureSpeed.NORMAL -> gestureSpeedNormal
-        }
-
-        gestureProvider.dispatchGesture(
-            gesturePath,
-            50L,
-            gestureDurationMillis,
-            onGestureComplete = {
-                Log.d(this::class.simpleName, "gesture succeeded")
-                gestureDispatched.set(false)
-
-                val x = previousGestureStart?.first ?: return@dispatchGesture
-                val y = previousGestureStart?.second ?: return@dispatchGesture
-                val node = findClickableNodeAtPosition(x.toInt(), y.toInt())
-                    ?: return@dispatchGesture
-
-                setFocus(node, false)
-            },
-            onGestureFailure = {
-                Log.w(this::class.simpleName, "gesture failed")
-                gestureDispatched.set(false)
-            },
+        gestureProvider.swipe(
+            startX,
+            startY,
+            endX,
+            endY,
+            duration,
+            onGestureComplete,
+            onGestureFailure
         )
+    }
+
+    val onGestureComplete = onGestureComplete@{
+        Log.d(this::class.simpleName, "gesture succeeded")
+
+        scope.launch {
+            // Add a delay, in case the screen is still scrolling
+            delay(300.milliseconds)
+            gestureDispatched.set(false)
+
+            val x = previousGestureStart?.first ?: return@launch
+            val y = previousGestureStart?.second ?: return@launch
+
+            // try to focus on a node that is close to where the gesture started
+            val node = findClickableNodeAtPosition(x.toInt(), y.toInt())
+                ?: return@launch
+
+            setFocus(node, false)
+        }
+        Unit
+    }
+
+    val onGestureFailure = onGestureFailure@{
+        Log.w(this::class.simpleName, "gesture failed")
+        gestureDispatched.set(false)
     }
 
     private fun findClickableNodeAtPosition(x: Int, y: Int): AccessibilityNodeInfo? {
         val root = focusedNode?.getRoot()
-        val allClickableNodes = root?.findAllClickableChildren().orEmpty()
+        val allClickableNodes = root?.findAllFocusableChildren().orEmpty()
 
         for (node in allClickableNodes) {
             if (node.bounds.contains(x, y)) {
@@ -223,9 +240,9 @@ class FocusManager(
         RIGHT
     }
 
-    enum class GestureSpeed {
-        FAST,
-        NORMAL,
+    enum class GestureSpeed(val value: Duration) {
+        FAST(50.milliseconds),
+        NORMAL(300.milliseconds),
     }
 
     private val gestureSpeedFast = 50L
@@ -269,7 +286,7 @@ class FocusManager(
                 if (cachedGestureProvider is AccessibilityGestureProvider) {
                     cachedGestureProvider!!
                 } else {
-                    val gestureProvider = AccessibilityGestureProvider(context)
+                    val gestureProvider = AccessibilityGestureProvider(scope)
                     gestureProvider.init()
                     cachedGestureProvider = gestureProvider
                     gestureProvider
@@ -280,7 +297,7 @@ class FocusManager(
                 if (cachedGestureProvider is ShizukuGestureProvider) {
                     cachedGestureProvider!!
                 } else {
-                    val gestureProvider = ShizukuGestureProvider(context)
+                    val gestureProvider = ShizukuGestureProvider(scope)
                     gestureProvider.init()
                     cachedGestureProvider = gestureProvider
                     gestureProvider

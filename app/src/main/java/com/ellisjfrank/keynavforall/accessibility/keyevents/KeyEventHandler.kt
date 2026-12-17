@@ -1,17 +1,14 @@
 package com.ellisjfrank.keynavforall.accessibility.keyevents
 
 import android.view.KeyEvent
-import com.ellisjfrank.keynavforall.accessibility.KeyNavForAllAccessibilityService
-import com.ellisjfrank.keynavforall.gesture.GestureProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.StateFlow
 
 object KeyEventHandler {
     val handlerScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val innerHandlers: List<InternalKeyEventHandler> = listOf(
-        GestureKeyEventHandler(handlerScope),
+        SwipeKeyEventHandler(handlerScope),
         ServiceToggleKeyEventHandler(handlerScope),
         NavigationKeyEventHandler(handlerScope),
     )

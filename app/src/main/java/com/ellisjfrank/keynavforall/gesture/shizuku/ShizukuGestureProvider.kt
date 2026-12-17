@@ -1,73 +1,33 @@
 package com.ellisjfrank.keynavforall.gesture.shizuku
 
-import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Log
+import android.view.InputDevice
+import android.view.MotionEvent
 import com.ellisjfrank.keynavforall.gesture.GestureProvider
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import rikka.shizuku.Shizuku
-import rikka.shizuku.ShizukuBinderWrapper
-import rikka.shizuku.ShizukuProvider
-import rikka.shizuku.SystemServiceHelper
 
-class ShizukuGestureProvider(val context: Context): GestureProvider(context) {
-    private val _isBound = MutableStateFlow<Boolean?>(null)
-    val isBound = _isBound.asStateFlow()
+const val MILLIS_PER_FRAME = 1000.toLong() / 60.toLong()
 
-    var scope = CoroutineScope(Dispatchers.Main)
+class ShizukuGestureProvider(scope: CoroutineScope): GestureProvider(scope) {
+    private var isReady = false
     val shizukuRequestCode = 1000
-    var gestureProviderService: IGestureDispatcher? = null
-
-
-    private val serviceConnection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            Log.d("ShizukuGestureProvider", "GestureDispatcherUserService successfully connected")
-            gestureProviderService = IGestureDispatcher.Stub.asInterface(service)
-        }
-
-        override fun onServiceDisconnected(name: ComponentName?) {
-            Log.e("ShizukuGestureProvider", "GestureDispatcherUserService disconnected")
-            gestureProviderService = null
-        }
-    }
-
-    fun bindService() {
-        val args = Shizuku.UserServiceArgs(
-            ComponentName(
-                "com.ellisjfrank.keynavforall",
-                GestureDispatcherUserService::class.qualifiedName!!,
-            ),
-        )
-            .daemon(false)
-            .processNameSuffix("GestureDispatcherService")
-            .debuggable(true)
-            .version(3)
-
-        Shizuku.bindUserService(args, serviceConnection)
-        Log.d(this::class.simpleName, "Gesture dispatcher has been bound")
-    }
 
 
     override fun init(): Boolean {
         Log.d(this::class.simpleName, "Initializing ShizukuGestureProvider")
 
-//        ShizukuProvider.enableMultiProcessSupport(true)
-//        ShizukuProvider.requestBinderForNonProviderProcess(context)
-
         if (!hasShizukuPermission()) {
             Shizuku.requestPermission(shizukuRequestCode)
         }
 
-        bindService()
+        if (!bindUserService()) return false
 
         return true
     }
@@ -78,80 +38,206 @@ class ShizukuGestureProvider(val context: Context): GestureProvider(context) {
         return Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
     }
 
-    // Shizuku gesture implementation can only handle 2 point gestures.
-    // start time is ignored by this implementation
-    @SuppressLint("PrivateApi")
-    override fun dispatchGesture(
+    private var inputEventInjector: IInputEventInjector? = null
+
+    private val serviceConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            Log.d("ShizukuGestureProvider", "GestureDispatcherUserService successfully connected")
+            inputEventInjector = IInputEventInjector.Stub.asInterface(service)
+            isReady = true
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            Log.e("ShizukuGestureProvider", "GestureDispatcherUserService disconnected")
+            inputEventInjector = null
+            isReady = false
+        }
+    }
+
+    private fun bindUserService(): Boolean {
+        if (!hasShizukuPermission()) return false
+
+        val args = Shizuku.UserServiceArgs(
+            ComponentName(
+                "com.ellisjfrank.keynavforall",
+                InputEventInjector::class.qualifiedName!!,
+            ),
+        )
+            .daemon(false)
+            .processNameSuffix("GestureDispatcherService")
+            .debuggable(true)
+            .version(3)
+
+        Shizuku.bindUserService(args, serviceConnection)
+        Log.d(this::class.simpleName, "Gesture dispatcher has been bound")
+
+        return true
+    }
+
+    override suspend fun dispatchGesture(
         gesturePath: GesturePath,
-        startTimeMillis: Long,
-        durationMillis: Long,
-        onGestureComplete: () -> Unit,
-        onGestureFailure: () -> Unit
-    ) {
-        if (!hasShizukuPermission()) {
-            onGestureFailure()
-            throw IllegalStateException("App does not have shizuku permission")
-        }
+    ): Boolean {
+        if (!isReady) return false
 
-        if (gestureProviderService == null) {
-            onGestureFailure()
-            throw IllegalStateException(
-                "called ShizukuGestureProvider.dispatchGesture before gestureProviderService was instantiated"
-            )
-        }
+        val startPoint = gesturePath.points.getOrNull(0) ?: return false
 
-        if (gestureProviderService?.asBinder()?.pingBinder() == false) {
-            onGestureFailure()
-            throw IllegalStateException(
-                "GestureDispatcherUserService was created but is now offline"
-            )
-        }
+        val events = mutableListOf<MotionEvent>()
 
-        val startPoint = gesturePath.getPoints().getOrNull(0)
-        val endPoint = gesturePath.getPoints().getOrNull(1)
+        val gestureStartTime = SystemClock.uptimeMillis()
 
-        if (startPoint == null || endPoint == null) {
-            onGestureFailure()
-            throw IllegalStateException(
-                "gesturePath must have 2 non-null x,y points at index 0 and 1"
-            )
-        }
+        val downEvent = createMotionEvent(
+            startPoint.xs,
+            startPoint.ys,
+            MotionEvent.ACTION_DOWN,
+            gestureStartTime + startPoint.timeFromGestureStart.inWholeMilliseconds
+        )
 
-        val startX = startPoint.first.toInt()
-        val startY = startPoint.second.toInt()
+        events.add(downEvent)
 
-        val endX = endPoint.first.toInt()
-        val endY = endPoint.second.toInt()
+        for (i in gesturePath.points.indices) {
+            // First point already handled
+            if (i == gesturePath.points.indices.first) {
+                continue
+            }
 
-        // Launch the input command on IO dispatchers, because it launches another process and waits for it's result
-        val deferredResult = scope.async(Dispatchers.IO) {
-            try {
-                Log.d(this::class.simpleName, "sending gesture to shizuku user service")
-                val result = gestureProviderService?.dispatchGesture(
-                    startX, startY, endX, endY, durationMillis.toInt()
+            val point = gesturePath.points[i]
+            val prevPoint = gesturePath.points[i - 1]
+
+            val moveStart = prevPoint.timeFromGestureStart.inWholeMilliseconds + 10
+            val moveEnd = point.timeFromGestureStart.inWholeMilliseconds
+            val moveDeltaTime = moveEnd - moveStart
+            val totalFramesForMove = moveDeltaTime / MILLIS_PER_FRAME
+
+            val xsIncrements = Array(point.xs.size) { 0f }
+            val ysIncrements = Array(point.ys.size) { 0f }
+
+            for (i in point.xs.indices) {
+                val startX = prevPoint.xs[i]
+                val endX = point.xs[i]
+                val dx = endX - startX
+
+                val incrementPerFrame = dx / totalFramesForMove
+                xsIncrements[i] = incrementPerFrame
+            }
+
+            for (i in point.ys.indices) {
+                val startY = prevPoint.ys[i]
+                val endY = point.ys[i]
+                val dy = endY - startY
+
+                val incrementPerFrame = dy / totalFramesForMove
+
+                ysIncrements[i] = incrementPerFrame
+            }
+
+            val currentXs = prevPoint.xs.toMutableList()
+            val currentYs = prevPoint.ys.toMutableList()
+
+            for (currentFrame in 0 until totalFramesForMove) {
+                for (i in currentXs.indices) {
+                    val increment = xsIncrements[i]
+                    val currentX = currentXs[i]
+                    currentXs[i] = currentX + increment
+                }
+
+                for (i in currentYs.indices) {
+                    val increment = ysIncrements[i]
+                    val currentY = currentYs[i]
+                    currentYs[i] = currentY + increment
+                }
+
+                val timeInMove = (currentFrame * MILLIS_PER_FRAME)
+                val timeInGesture = moveStart + timeInMove
+
+                val moveEvent = createMotionEvent(
+                    currentXs,
+                    currentYs,
+                    MotionEvent.ACTION_MOVE,
+                    timeInGesture + gestureStartTime
                 )
-                Log.d(this::class.simpleName, "got back result: $result")
+                events.add(moveEvent)
 
-                return@async result
-            } catch (e: Exception) {
-                Log.e(
+                Log.d(
                     this::class.simpleName,
-                    "gestureProviderService could not dispatch gesture",
-                    e
+                    "adding move event with xs: $currentXs, and ys: $currentYs"
                 )
-
-                return@async false
             }
         }
 
-        // Await the result on Main and then execute the appropriate callback
-        scope.launch {
-            val result = deferredResult.await()
+        val endPoint = gesturePath.points.lastOrNull() ?: return false
+        val endTime = gestureStartTime +
+                gesturePath.points.last().timeFromGestureStart.inWholeMilliseconds
 
-            when (result) {
-                true -> onGestureComplete()
-                else -> onGestureFailure()
+        val upEvent = createMotionEvent(
+            endPoint.xs,
+            endPoint.ys,
+            MotionEvent.ACTION_UP,
+            endTime
+        )
+        events.add(upEvent)
+
+        for (event in events) {
+            Log.d(this::class.simpleName, "injecting event")
+            val result = try {
+                inputEventInjector?.injectEvent(event)
+            } catch (e: Exception) {
+                Log.e(this::class.simpleName, "could not inject motion event", e)
+                false
+            }
+
+            event.recycle()
+
+            if (result != true) {
+                return false
             }
         }
+
+        return true
+    }
+
+    private fun createMotionEvent(
+        xs: List<Float>,
+        ys: List<Float>,
+        action: Int, // ie MotionEvent.ACTION_DOWN
+        eventTime: Long,
+    ): MotionEvent {
+        require(xs.size == ys.size)
+
+        val pointerCount = xs.size
+
+        val pointerProperties = mutableListOf<MotionEvent.PointerProperties>()
+        val pointerCoords = mutableListOf<MotionEvent.PointerCoords>()
+
+        for (pointerIndex in 0 until pointerCount) {
+            val properties = MotionEvent.PointerProperties().apply {
+                id = pointerIndex
+                toolType = MotionEvent.TOOL_TYPE_FINGER
+            }
+            pointerProperties.add(properties)
+
+            val coords = MotionEvent.PointerCoords().apply {
+                x = xs[pointerIndex]
+                y = ys[pointerIndex]
+            }
+
+            pointerCoords.add(coords)
+        }
+
+        return MotionEvent.obtain(
+            eventTime,
+            eventTime,
+            action,
+            pointerCount,
+            pointerProperties.toTypedArray(),
+            pointerCoords.toTypedArray(),
+            0, // metaState
+            0, // buttonState
+            1.0f, // x precision
+            1.0f, // y precision
+            0, // device id (zero indicates non-physical device)
+            0, // edge flags
+            InputDevice.SOURCE_TOUCHSCREEN,
+            0 // motion event flags
+        )
     }
 }

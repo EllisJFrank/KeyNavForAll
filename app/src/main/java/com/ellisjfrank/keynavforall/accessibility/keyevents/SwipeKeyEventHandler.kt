@@ -3,10 +3,11 @@ package com.ellisjfrank.keynavforall.accessibility.keyevents
 import android.view.KeyEvent
 import com.ellisjfrank.keynavforall.accessibility.KeyNavForAllAccessibilityService
 import com.ellisjfrank.keynavforall.focus.FocusManager
+import com.ellisjfrank.keynavforall.settings.SwipeTimeSetting
 import kotlinx.coroutines.CoroutineScope
 
 
-internal class GestureKeyEventHandler(
+internal class SwipeKeyEventHandler(
     handlerScope: CoroutineScope,
 ): InternalKeyEventHandler(handlerScope) {
     val upKeyCodes = listOf(
@@ -54,6 +55,14 @@ internal class GestureKeyEventHandler(
             else -> throw IllegalStateException("handleEventInner received event with keycode that doesn't belong to this handler")
         }
 
-        focusManager?.gesture(dir, gestureSpeed)
+        val settings = KeyNavForAllAccessibilityService.instance?.settingsRepo?.settingsState
+        val swipeSpeeds = settings?.value?.swipeTime ?: SwipeTimeSetting.default
+
+        val duration = when (event.isLongPress) {
+            true -> swipeSpeeds.swipeTimeQuick
+            false -> swipeSpeeds.swipeTimeNormal
+        }
+
+        focusManager?.swipe(dir, duration)
     }
 }
